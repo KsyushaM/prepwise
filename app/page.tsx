@@ -5,7 +5,8 @@ import type { Profile } from "@/types/profile"
 import { ProfileForm } from "@/components/ProfileForm"
 import { JobForm } from "@/components/JobForm"
 import { PrepPlanView } from "@/components/PrepPlanView"
-import { prepPlanSchema, PrepPlan } from "@/schemas/prep-plan"
+import { PrepPlan } from "@/schemas/prep-plan"
+import { parsePrepPlan } from "@/lib/parse-prep-plan"
 
 export default function Page() {
   const [step, setStep] = useState<"profile" | "jd" | "plan">("profile")
@@ -27,10 +28,7 @@ export default function Page() {
       setError("")
 
       try {
-        const clean = completion.replace(/```json|```/g, "").trim()
-        const parsed = JSON.parse(clean)
-
-        const result = prepPlanSchema.safeParse(parsed)
+        const result = parsePrepPlan(completion)
 
         if (!result.success) {
           setError(
