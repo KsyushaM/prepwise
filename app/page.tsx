@@ -1,54 +1,40 @@
 "use client"
-import { useCompletion } from "@ai-sdk/react"
+
 import { useState } from "react"
-import type { Profile } from "@/types/profile"
-import { ProfileForm } from "@/components/ProfileForm"
+
 import { JobForm } from "@/components/JobForm"
 import { PrepPlanView } from "@/components/PrepPlanView"
-import { PrepPlan } from "@/schemas/prep-plan"
-import { parsePrepPlan } from "@/lib/parse-prep-plan"
+import { ProfileForm } from "@/components/ProfileForm"
+import { prepPlanSchema, type PrepPlan } from "@/schemas/prep-plan"
+import type { Profile } from "@/types/profile"
 
 export default function Page() {
   const [step, setStep] = useState<"profile" | "jd" | "plan">("profile")
+
   const [profile, setProfile] = useState<Profile>({
     experience: "",
     weakAreas: [],
     hoursPerDay: "",
-    weeks: "4",
+    weeks: "3",
   })
+
   const [company, setCompany] = useState("")
   const [position, setPosition] = useState("")
   const [jd, setJd] = useState("")
+
   const [plan, setPlan] = useState<PrepPlan | null>(null)
   const [error, setError] = useState("")
-
-  const { complete, isLoading } = useCompletion({
-    api: "/api/prep",
-    onFinish: (_, completion) => {
-      setError("")
-
-      try {
-        const result = parsePrepPlan(completion)
-
-        if (!result.success) {
-          setError(
-            "The generated prep plan had an invalid format. Please try again.",
-          )
-          return
-        }
-
-        setPlan(result.data)
-        setStep("plan")
-      } catch {
-        setError("Failed to parse response. Try again.")
-      }
-    },
-  })
+  const [isLoading, setIsLoading] = useState(false)
 
   const [lastInput, setLastInput] = useState<string | null>(null)
 
-  const handleGenerate = () => {
-    const currentInput = JSON.stringify({ profile, company, position, jd })
+  const handleGenerate = async () => {
+    const currentInput = JSON.stringify({
+      profile,
+      company,
+      position,
+      jd,
+    })
 
     if (currentInput === lastInput && plan) {
       setStep("plan")
@@ -57,12 +43,57 @@ export default function Page() {
 
     setPlan(null)
     setError("")
-    setLastInput(currentInput)
-    complete(currentInput)
+    setIsLoading(true)
+
+    try {
+      const response = await fetch("/api/prep", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          profile,
+          company,
+          position,
+          jd,
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error("Failed to generate prep plan")
+      }
+
+      const data = await response.json()
+      const result = prepPlanSchema.safeParse(data)
+
+      if (!result.success) {
+        console.error(result.error.issues)
+
+        setError(
+          "The generated prep plan had an invalid format. Please try again.",
+        )
+        return
+      }
+
+      setPlan(result.data)
+      setLastInput(currentInput)
+      setStep("plan")
+    } catch (error) {
+      console.error(error)
+      setError("Failed to generate prep plan. Please try again.")
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (
-    <main style={{ maxWidth: 680, margin: "0 auto", padding: "3rem 1.5rem" }}>
+    <main
+      style={{
+        maxWidth: 680,
+        margin: "0 auto",
+        padding: "3rem 1.5rem",
+      }}
+    >
       {/* Header */}
       <div
         style={{
@@ -85,6 +116,7 @@ export default function Page() {
         >
           <span style={{ color: "#fff", fontSize: 12 }}>✦</span>
         </div>
+
         <span
           style={{
             fontFamily: "Fraunces, serif",
@@ -96,6 +128,7 @@ export default function Page() {
           Prepwise
         </span>
       </div>
+
       <p
         style={{
           fontSize: 14,

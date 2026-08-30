@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest"
+
 import { prepPlanSchema, prepWeekSchema } from "@/schemas/prep-plan"
+
+function validDailyPlan() {
+  return Array.from({ length: 7 }, (_, index) => ({
+    dayNumber: index + 1,
+    topic: `Topic ${index + 1}`,
+    tasks: `Tasks for day ${index + 1}`,
+  }))
+}
 
 function validWeek() {
   return {
@@ -13,13 +22,7 @@ function validWeek() {
       topic: "React basics",
       focus: ["Components", "Props"],
     },
-    daily: [
-      {
-        day: "Monday",
-        topic: "Arrays",
-        tasks: "Solve 3 problems",
-      },
-    ],
+    daily: validDailyPlan(),
   }
 }
 
@@ -36,6 +39,11 @@ describe("prepWeekSchema", () => {
     const result = prepWeekSchema.safeParse(validWeek())
 
     expect(result.success).toBe(true)
+
+    if (result.success) {
+      expect(result.data.weekNumber).toBe(1)
+      expect(result.data.daily).toHaveLength(7)
+    }
   })
 
   it("rejects a non-number weekNumber", () => {
@@ -73,14 +81,71 @@ describe("prepWeekSchema", () => {
   })
 
   it("rejects a daily entry missing required fields", () => {
+    const daily = validDailyPlan()
+
+    daily[0] = {
+      dayNumber: 1,
+      topic: "Arrays",
+    } as (typeof daily)[number]
+
+    const result = prepWeekSchema.safeParse({
+      ...validWeek(),
+      daily,
+    })
+
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects fewer than 7 daily entries", () => {
+    const result = prepWeekSchema.safeParse({
+      ...validWeek(),
+      daily: validDailyPlan().slice(0, 6),
+    })
+
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects more than 7 daily entries", () => {
     const result = prepWeekSchema.safeParse({
       ...validWeek(),
       daily: [
+        ...validDailyPlan(),
         {
-          day: "Monday",
-          topic: "Arrays",
+          dayNumber: 7,
+          topic: "Extra",
+          tasks: "Extra tasks",
         },
       ],
+    })
+
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects a dayNumber below 1", () => {
+    const daily = validDailyPlan()
+    daily[0] = {
+      ...daily[0],
+      dayNumber: 0,
+    }
+
+    const result = prepWeekSchema.safeParse({
+      ...validWeek(),
+      daily,
+    })
+
+    expect(result.success).toBe(false)
+  })
+
+  it("rejects a dayNumber above 7", () => {
+    const daily = validDailyPlan()
+    daily[6] = {
+      ...daily[6],
+      dayNumber: 8,
+    }
+
+    const result = prepWeekSchema.safeParse({
+      ...validWeek(),
+      daily,
     })
 
     expect(result.success).toBe(false)
@@ -100,6 +165,12 @@ describe("prepPlanSchema", () => {
     const result = prepPlanSchema.safeParse(validPlan())
 
     expect(result.success).toBe(true)
+
+    if (result.success) {
+      expect(result.data.role).toBe("Frontend Engineer")
+      expect(result.data.company).toBe("Acme")
+      expect(result.data.weeks).toHaveLength(1)
+    }
   })
 
   it("accepts a null company", () => {

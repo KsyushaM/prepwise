@@ -258,7 +258,7 @@ export function PrepPlanView({ plan, onNewPlan }: PrepPlanViewProps) {
             <div>
               {week.daily.map((day) => (
                 <div
-                  key={day.day}
+                  key={day.dayNumber}
                   style={{
                     display: "flex",
                     gap: 12,
@@ -270,12 +270,12 @@ export function PrepPlanView({ plan, onNewPlan }: PrepPlanViewProps) {
                       fontSize: 11,
                       fontWeight: 500,
                       color: "var(--text-label)",
-                      width: 28,
+                      width: 30,
                       paddingTop: 2,
                       flexShrink: 0,
                     }}
                   >
-                    {day.day}
+                    Day {day.dayNumber}
                   </span>
 
                   <div>

@@ -12,6 +12,7 @@ export function ProfileForm({
   onChange,
   onContinue,
 }: ProfileFormProps) {
+  const WEEK_OPTIONS = ["1", "2", "3", "4"]
   const weakAreaOptions = ["DSA", "Frontend", "System Design", "Behavioral"]
 
   return (
@@ -129,7 +130,7 @@ export function ProfileForm({
       <div style={{ marginBottom: "1.5rem" }}>
         <label className="pw-label">Prep timeline</label>
         <div style={{ display: "flex", gap: 8 }}>
-          {["2", "4", "6"].map((w) => (
+          {WEEK_OPTIONS.map((w) => (
             <button
               key={w}
               onClick={() => onChange({ ...profile, weeks: w })}
@@ -147,7 +148,7 @@ export function ProfileForm({
                   profile.weeks === w ? "var(--accent)" : "var(--card-border)",
               }}
             >
-              {w} weeks
+              {w} {w === "1" ? "week" : "weeks"}
             </button>
           ))}
         </div>
