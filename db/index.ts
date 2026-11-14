@@ -1,6 +1,17 @@
 import { drizzle } from "drizzle-orm/postgres-js"
 import postgres from "postgres"
 
-const client = postgres(process.env.DATABASE_URL!)
+let db: ReturnType<typeof drizzle> | undefined
 
-export const db = drizzle(client)
+export function getDb() {
+  if (db) return db
+
+  const databaseUrl = process.env.DATABASE_URL?.trim()
+
+  if (!databaseUrl) {
+    throw new Error("DATABASE_URL is required to access PostgreSQL")
+  }
+
+  db = drizzle(postgres(databaseUrl))
+  return db
+}

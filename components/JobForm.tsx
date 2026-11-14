@@ -48,6 +48,7 @@ export function JobForm({
           Job details
         </h2>
         <button
+          disabled={isLoading}
           onClick={onBack}
           style={{
             fontSize: 12,
@@ -82,6 +83,7 @@ export function JobForm({
               outline: "none",
             }}
             placeholder="e.g. Stripe"
+            disabled={isLoading}
             value={company}
             onChange={(e) => onCompanyChange(e.target.value)}
           />
@@ -99,6 +101,7 @@ export function JobForm({
               outline: "none",
             }}
             placeholder="e.g. Senior Frontend Engineer"
+            disabled={isLoading}
             value={position}
             onChange={(e) => onPositionChange(e.target.value)}
           />
@@ -121,20 +124,21 @@ export function JobForm({
             fontFamily: "DM Sans, sans-serif",
           }}
           placeholder="Paste the full job description here..."
+          disabled={isLoading}
           value={jd}
           onChange={(e) => onJdChange(e.target.value)}
         />
       </div>
 
       {error && (
-        <p style={{ color: "#e53e3e", fontSize: 13, marginBottom: 8 }}>
+        <p role="alert" style={{ color: "#e53e3e", fontSize: 13, marginBottom: 8 }}>
           {error}
         </p>
       )}
 
       <button
         className="pw-btn pw-btn-full"
-        disabled={isLoading || !jd}
+        disabled={isLoading || !position.trim() || !jd.trim()}
         onClick={onGenerate}
       >
         {isLoading ? "Generating..." : "✦ Generate prep plan"}

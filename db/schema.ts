@@ -7,6 +7,8 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core"
 
+import type { PrepPlan } from "@/schemas/prep-plan"
+
 export const jobs = pgTable("jobs", {
   id: serial("id").primaryKey(),
   role: text("role").notNull(),
@@ -20,6 +22,6 @@ export const prepPlans = pgTable("prep_plans", {
   jobId: integer("job_id")
     .notNull()
     .references(() => jobs.id),
-  content: jsonb("content").notNull(),
+  content: jsonb("content").$type<PrepPlan>().notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 })

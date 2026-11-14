@@ -1,15 +1,26 @@
 "use client"
 
-import { useState } from "react"
+import { Suspense, useState } from "react"
+import { useSearchParams } from "next/navigation"
 
 import { JobForm } from "@/components/JobForm"
-import { PrepPlanView } from "@/components/PrepPlanView"
 import { ProfileForm } from "@/components/ProfileForm"
-import { prepPlanSchema, type PrepPlan } from "@/schemas/prep-plan"
+import { SavedPrepPlan } from "@/components/SavedPrepPlan"
+import { generatePrepPlan, type SavedPrepPlan as SavedPlan } from "@/lib/prep-api"
 import type { Profile } from "@/types/profile"
 
 export default function Page() {
-  const [step, setStep] = useState<"profile" | "jd" | "plan">("profile")
+  return (
+    <Suspense fallback={<p role="status">Loading Prepwise…</p>}>
+      <Prepwise />
+    </Suspense>
+  )
+}
+
+function Prepwise() {
+  const searchParams = useSearchParams()
+  const planId = searchParams.get("plan")
+  const [step, setStep] = useState<"profile" | "jd">("profile")
 
   const [profile, setProfile] = useState<Profile>({
     experience: "",
@@ -22,13 +33,28 @@ export default function Page() {
   const [position, setPosition] = useState("")
   const [jd, setJd] = useState("")
 
-  const [plan, setPlan] = useState<PrepPlan | null>(null)
+  const [savedPlan, setSavedPlan] = useState<SavedPlan | null>(null)
   const [error, setError] = useState("")
   const [isLoading, setIsLoading] = useState(false)
 
   const [lastInput, setLastInput] = useState<string | null>(null)
 
+  const updatePlanUrl = (id: number | null) => {
+    const url = new URL(window.location.href)
+    if (id === null) url.searchParams.delete("plan")
+    else url.searchParams.set("plan", String(id))
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash)
+  }
+
+  const handleNewPlan = () => {
+    updatePlanUrl(null)
+    setError("")
+    setStep(profile.experience && profile.hoursPerDay ? "jd" : "profile")
+  }
+
   const handleGenerate = async () => {
+    if (isLoading) return
+
     const currentInput = JSON.stringify({
       profile,
       company,
@@ -36,51 +62,26 @@ export default function Page() {
       jd,
     })
 
-    if (currentInput === lastInput && plan) {
-      setStep("plan")
+    if (currentInput === lastInput && savedPlan) {
+      updatePlanUrl(savedPlan.id)
       return
     }
 
-    setPlan(null)
     setError("")
     setIsLoading(true)
 
     try {
-      const response = await fetch("/api/prep", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          profile,
-          company,
-          position,
-          jd,
-        }),
-      })
+      const record = await generatePrepPlan({ profile, company, position, jd })
 
-      if (!response.ok) {
-        throw new Error("Failed to generate prep plan")
-      }
-
-      const data = await response.json()
-      const result = prepPlanSchema.safeParse(data)
-
-      if (!result.success) {
-        console.error(result.error.issues)
-
-        setError(
-          "The generated prep plan had an invalid format. Please try again.",
-        )
-        return
-      }
-
-      setPlan(result.data)
+      setSavedPlan(record)
       setLastInput(currentInput)
-      setStep("plan")
+      updatePlanUrl(record.id)
     } catch (error) {
-      console.error(error)
-      setError("Failed to generate prep plan. Please try again.")
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Failed to generate prep plan. Please try again.",
+      )
     } finally {
       setIsLoading(false)
     }
@@ -140,7 +141,7 @@ export default function Page() {
       </p>
 
       {/* Step 1: Profile */}
-      {step === "profile" && (
+      {planId === null && step === "profile" && (
         <ProfileForm
           profile={profile}
           onChange={setProfile}
@@ -149,7 +150,7 @@ export default function Page() {
       )}
 
       {/* Step 2: JD */}
-      {step === "jd" && (
+      {planId === null && step === "jd" && (
         <JobForm
           company={company}
           position={position}
@@ -165,8 +166,13 @@ export default function Page() {
       )}
 
       {/* Step 3: Plan */}
-      {step === "plan" && plan && (
-        <PrepPlanView plan={plan} onNewPlan={() => setStep("jd")} />
+      {planId !== null && (
+        <SavedPrepPlan
+          key={planId}
+          id={planId}
+          initialPlan={savedPlan && String(savedPlan.id) === planId ? savedPlan : null}
+          onNewPlan={handleNewPlan}
+        />
       )}
     </main>
   )
